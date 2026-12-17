@@ -1,0 +1,1113 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Tuwba ∞</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;1,500;1,600&family=Great+Vibes&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  :root {
+    --bg: #000000;
+    --panel-bg: #050507;
+    --border-dim: rgba(255, 255, 255, 0.08);
+    --text-dim: rgba(255, 255, 255, 0.42);
+    --ruby: #7a0c06;
+    --scarlet: #e81e0c;
+    --coral: #ff4b22;
+    --rose: #ff9a76;
+    --highlight: #ffd2c2;
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    background-color: var(--bg);
+    color: #fff;
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  /* Subtle vignette overlay over the pure black stage */
+  .vignette {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(circle at 50% 42%, transparent 35%, rgba(0, 0, 0, 0.65) 100%);
+    z-index: 2;
+  }
+
+  /* Main layout container */
+  #app {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100dvh;
+    background: #000000;
+    position: relative;
+  }
+
+  /* Top minimal HUD */
+  .top-hud {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    background: linear-gradient(to bottom, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0) 100%);
+    pointer-events: none;
+  }
+
+  .hud-controls {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    pointer-events: auto;
+    flex-wrap: wrap;
+  }
+
+  .hud-btn {
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: rgba(255, 255, 255, 0.58);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    padding: 4px 9px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    backdrop-filter: blur(4px);
+    line-height: 1.2;
+  }
+
+  .hud-btn:hover, .hud-btn:active {
+    background: rgba(255, 75, 34, 0.14);
+    border-color: rgba(255, 154, 118, 0.4);
+    color: #fff;
+  }
+
+  .hud-btn.active {
+    background: rgba(232, 30, 12, 0.2);
+    border-color: rgba(255, 120, 90, 0.45);
+    color: #ffd2c2;
+  }
+
+  .rec-badge {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.55);
+    letter-spacing: 0.03em;
+    pointer-events: none;
+  }
+
+  .rec-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #ff2a1f;
+    box-shadow: 0 0 8px #ff2a1f;
+    animation: recPulse 1.6s ease-in-out infinite;
+  }
+
+  @keyframes recPulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.35; transform: scale(0.85); }
+  }
+
+  /* Animation stage */
+  #stage-wrap {
+    position: relative;
+    width: 100%;
+    flex: 1 1 100%;
+    min-height: 0;
+    transition: flex-basis 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    cursor: crosshair;
+  }
+
+  #stage-wrap.expanded {
+    flex: 1 1 100%;
+  }
+
+  canvas#ascii-canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* Bottom status + scrolling code drawer (hidden for clean presentation) */
+  #drawer-wrap {
+    display: none;
+    position: relative;
+    z-index: 15;
+    width: 100%;
+    flex: 0 0 0%;
+    max-height: 0;
+    flex-direction: column;
+    background: var(--panel-bg);
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+    overflow: hidden;
+  }
+
+  #drawer-wrap.collapsed {
+    display: none;
+    flex: 0 0 0%;
+    max-height: 0;
+    border-top-color: transparent;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .status-block {
+    padding: 8px 14px 7px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    background: #030304;
+    font-size: 10.5px;
+    line-height: 1.5;
+    flex-shrink: 0;
+  }
+
+  .status-line {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+  }
+
+  .code-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 5px 14px;
+    background: #08080b;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    font-size: 10.5px;
+    color: rgba(255, 255, 255, 0.5);
+    flex-shrink: 0;
+  }
+
+  .code-viewport {
+    position: relative;
+    flex: 1 1 auto;
+    overflow: hidden;
+    background: #050507;
+    padding: 6px 0;
+  }
+
+  .code-scroll {
+    will-change: transform;
+    transition: transform 0.25s linear;
+  }
+
+  .code-line {
+    display: flex;
+    align-items: baseline;
+    padding: 1px 14px 1px 8px;
+    font-size: 11px;
+    line-height: 1.52;
+    white-space: pre;
+    color: #c9d1d9;
+    border-left: 2px solid transparent;
+    transition: background-color 0.25s ease, border-color 0.25s ease;
+  }
+
+  .code-line.active-line {
+    background: linear-gradient(90deg, rgba(232, 30, 12, 0.22) 0%, rgba(232, 30, 12, 0.06) 65%, transparent 100%);
+    border-left-color: #ff4b22;
+  }
+
+  .line-num {
+    display: inline-block;
+    width: 26px;
+    text-align: right;
+    margin-right: 12px;
+    color: rgba(255, 255, 255, 0.22);
+    flex-shrink: 0;
+    font-size: 10px;
+  }
+
+  /* Syntax colors */
+  .tok-kw { color: #ff7b72; }      /* coral/pink keywords */
+  .tok-fn { color: #79c0ff; }      /* pale blue function names */
+  .tok-str { color: #f2cc60; }     /* warm gold strings */
+  .tok-num { color: #ffa657; }     /* warm orange numbers */
+  .tok-cmt { color: #6e7681; font-style: italic; } /* soft gray comments */
+  .tok-op { color: #ff9a76; }      /* operators */
+
+  /* Ultra-minimal status bar when code drawer is collapsed */
+  #mini-status {
+    position: absolute;
+    bottom: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 12;
+    font-size: 10px;
+    color: rgba(255, 255, 255, 0.35);
+    letter-spacing: 0.08em;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.35s ease;
+    white-space: nowrap;
+  }
+
+  #mini-status.visible {
+    opacity: 1;
+  }
+
+  @media (min-width: 768px) {
+    .hud-btn { font-size: 11.5px; padding: 5px 11px; }
+    .status-block { font-size: 11.5px; padding: 9px 22px 8px; }
+    .code-header { font-size: 11.5px; padding: 6px 22px; }
+    .code-line { font-size: 12px; line-height: 1.55; padding: 1px 22px 1px 14px; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="vignette"></div>
+
+  <!-- Minimal top HUD -->
+  <header class="top-hud">
+    <div class="hud-controls">
+      <button id="btn-replay" class="hud-btn" title="Baştan başlat (R)">Tekrar</button>
+      <button id="btn-pause" class="hud-btn" title="Duraklat / Devam et (Space)">Duraklat</button>
+      <button id="btn-speed" class="hud-btn" title="Oynatma hızı">1x</button>
+      <button id="btn-fs" class="hud-btn" title="Tam ekran (F)">Tam Ekran</button>
+    </div>
+    <div class="rec-badge">
+      <span class="rec-dot" id="rec-dot"></span>
+      <span id="timer-display">00:00.00</span>
+    </div>
+  </header>
+
+  <!-- Main ASCII Animation Stage -->
+  <main id="stage-wrap" class="expanded">
+    <canvas id="ascii-canvas"></canvas>
+    <div id="mini-status" class="visible">@tuwba · 2026 · ∞</div>
+  </main>
+
+  <!-- Collapsible Terminal Status & Scrolling Python Code Drawer -->
+  <section id="drawer-wrap" class="collapsed">
+    <div class="status-block">
+      <div class="status-line" style="color: rgba(255,255,255,0.42);">
+        <span>@tuwba · 2026</span>
+        <span style="color: rgba(255,154,118,0.55);">kalp_sonsuzluk_v2</span>
+      </div>
+      <div class="status-line" style="margin-top: 2px;">
+        <span>kalp <strong id="stat-heart" style="color:#ff5533;">0%</strong></span>
+        <span>sonsuzluk <strong id="stat-inf" style="color:#ffffff;">0%</strong></span>
+        <span>tuwba <strong id="stat-name" style="color:#ffd2c2;">0%</strong></span>
+        <span>nabız <strong id="stat-bpm" style="color:#ff9a76;">64</strong></span>
+      </div>
+      <div class="status-line" style="margin-top: 1px; color: rgba(255,255,255,0.45);">
+        <span>karakter <span id="stat-chars" style="color:#e5e7eb;">0</span></span>
+        <span>kıvılcım <span id="stat-sparks" style="color:#ffd2c2;">0</span></span>
+        <span>aşama <span id="stat-phase" style="color:#ff7b72;">çizim</span></span>
+      </div>
+    </div>
+
+    <div class="code-header">
+      <span>tuwba_kalp.py</span>
+      <span id="fps-display" style="color: rgba(121,192,255,0.65);">çalışıyor · 60 fps</span>
+    </div>
+
+    <div class="code-viewport" id="code-viewport">
+      <div class="code-scroll" id="code-scroll"></div>
+    </div>
+  </section>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // ---------------------------------------------------------------------------
+  // 1. PYTHON CODE PANEL CONTENT (Turkish math functions synced to phases)
+  // ---------------------------------------------------------------------------
+  const PYTHON_LINES = [
+    { t: 'import numpy as np', p: 'cizim' },
+    { t: 'import math, time', p: 'cizim' },
+    { t: '', p: 'cizim' },
+    { t: 'KARAKTER = " .:-=+*#%@8&0/\\\\"', p: 'cizim' },
+    { t: 'SEVGILI  = "Tuwba"', p: 'cizim' },
+    { t: 'BPM      = 64', p: 'cizim' },
+    { t: '', p: 'cizim' },
+    { t: 'def kalp_egri(t, olcek=1.0):', p: 'cizim' },
+    { t: '    # Klasik parametrik kalp denklemi', p: 'cizim' },
+    { t: '    x = 16 * np.sin(t) ** 3', p: 'cizim' },
+    { t: '    y = 13 * np.cos(t) - 5 * np.cos(2 * t)', p: 'cizim' },
+    { t: '    y -= 2 * np.cos(3 * t) + np.cos(4 * t)', p: 'cizim' },
+    { t: '    return x * olcek, -y * olcek', p: 'cizim' },
+    { t: '', p: 'cizim' },
+    { t: 'def sonsuzluk_egri(t, genislik=1.0):', p: 'cizim' },
+    { t: '    # Bernoulli lemniskati (sonsuzluk)', p: 'cizim' },
+    { t: '    payda = 1.0 + np.sin(t) ** 2', p: 'cizim' },
+    { t: '    x = genislik * np.cos(t) / payda', p: 'cizim' },
+    { t: '    y = genislik * np.sin(t) * np.cos(t) / payda', p: 'cizim' },
+    { t: '    return x, y + 0.16', p: 'cizim' },
+    { t: '', p: 'dolum' },
+    { t: 'def sivi_doldur(izgara, oran, t):', p: 'dolum' },
+    { t: '    # Yakut kirmizi sivi alttan yukari yukselir', p: 'dolum' },
+    { t: '    seviye = alt - (alt - ust) * oran', p: 'dolum' },
+    { t: '    dalga = 0.035 * np.sin(X * 2.4 + t * 2.2)', p: 'dolum' },
+    { t: '    dalga += 0.015 * np.cos(X * 4.1 - t * 1.7)', p: 'dolum' },
+    { t: '    icinde = kalp_icinde(X, Y) & (Y > seviye + dalga)', p: 'dolum' },
+    { t: '    parlama = np.exp(-((X + 0.35)**2 + (Y + 0.38)**2) * 5)', p: 'dolum' },
+    { t: '    return renk_haritasi(icinde, parlama)', p: 'dolum' },
+    { t: '', p: 'tuwba' },
+    { t: 'def tuwba_yaz(tuval, t, baslangic=11.8):', p: 'tuwba' },
+    { t: '    # Harfler yavasca ve isiltiyla belirir', p: 'tuwba' },
+    { t: '    for i, harf in enumerate(SEVGILI):', p: 'tuwba' },
+    { t: '        gecikme = (t - baslangic - i * 0.75) / 0.75', p: 'tuwba' },
+    { t: '        alfa = yumusak_gecis(np.clip(gecikme, 0, 1))', p: 'tuwba' },
+    { t: '        parlak_yaz(tuval, harf, alfa, glow=True)', p: 'tuwba' },
+    { t: '    if t > baslangic + 4.4:', p: 'tuwba' },
+    { t: '        isik_taramasi(tuval, "seninle sonsuza dek")', p: 'tuwba' },
+    { t: '', p: 'nabiz' },
+    { t: 'def dalgalar(r, faz):', p: 'nabiz' },
+    { t: '    # Her kalp atisinda yayilan ASCII halkalar', p: 'nabiz' },
+    { t: '    uzaklik = abs(r - (1.0 + faz * 0.55))', p: 'nabiz' },
+    { t: '    return np.exp(-uzaklik * 18) * (1.0 - faz)', p: 'nabiz' },
+    { t: '', p: 'nabiz' },
+    { t: 'def nabiz(t):', p: 'nabiz' },
+    { t: '    # Gercekci cift atis: lub-dub (~64 BPM)', p: 'nabiz' },
+    { t: '    f = (t * BPM / 60.0) % 1.0', p: 'nabiz' },
+    { t: '    lub = math.exp(-((f - 0.12) / 0.045) ** 2)', p: 'nabiz' },
+    { t: '    dub = 0.65 * math.exp(-((f - 0.27) / 0.05) ** 2)', p: 'nabiz' },
+    { t: '    return lub + dub', p: 'nabiz' },
+    { t: '', p: 'nabiz' },
+    { t: 'def ana_dongu():', p: 'nabiz' },
+    { t: '    while True:', p: 'nabiz' },
+    { t: '        t = time.monotonic() - baslangic', p: 'nabiz' },
+    { t: '        at = nabiz(t)', p: 'nabiz' },
+    { t: '        ciz_kalp_ve_sonsuzluk(t, 1.0 + 0.045 * at)', p: 'nabiz' },
+    { t: '        tuwba_yaz(ekran, t)', p: 'nabiz' },
+    { t: '        kivilcimlari_guncelle(dt)', p: 'nabiz' },
+    { t: '        ekrani_yenile(fps=60)', p: 'nabiz' },
+  ];
+
+  // Escape & syntax highlight a single Python line
+  function highlightPython(line) {
+    if (!line) return '&nbsp;';
+    let html = line
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+
+    // Comments take priority
+    const cmtIdx = html.indexOf('#');
+    let codePart = html;
+    let cmtPart = '';
+    if (cmtIdx !== -1) {
+      codePart = html.slice(0, cmtIdx);
+      cmtPart = `<span class="tok-cmt">${html.slice(cmtIdx)}</span>`;
+    }
+
+    // Strings
+    codePart = codePart.replace(/(".*?")/g, '<span class="tok-str">$1</span>');
+    // Keywords
+    codePart = codePart.replace(/\b(import|as|def|return|for|in|if|while|True|enumerate)\b/g, '<span class="tok-kw">$1</span>');
+    // Function definitions
+    codePart = codePart.replace(/\b(kalp_egri|sonsuzluk_egri|sivi_doldur|tuwba_yaz|dalgalar|nabiz|ana_dongu|yumusak_gecis|parlak_yaz|isik_taramasi|ciz_kalp_ve_sonsuzluk|kivilcimlari_guncelle|ekrani_yenile)\b/g, '<span class="tok-fn">$1</span>');
+    // Numbers (avoid matching inside span tags)
+    codePart = codePart.replace(/(?<![\w"])(\d+\.?\d*)(?![\w"])/g, '<span class="tok-num">$1</span>');
+
+    return codePart + cmtPart;
+  }
+
+  const codeScrollEl = document.getElementById('code-scroll');
+  const codeViewportEl = document.getElementById('code-viewport');
+  const lineEls = [];
+
+  PYTHON_LINES.forEach((item, idx) => {
+    const div = document.createElement('div');
+    div.className = 'code-line';
+    div.innerHTML = `<span class="line-num">${idx + 1}</span><span>${highlightPython(item.t)}</span>`;
+    codeScrollEl.appendChild(div);
+    lineEls.push(div);
+  });
+
+  let currentActiveLine = -1;
+  function updateCodeScroll(phase, elapsed) {
+    let startIdx = 0;
+    let endIdx = 19;
+    if (phase === 'çizim') {
+      startIdx = 0; endIdx = 19;
+    } else if (phase === 'dolum') {
+      startIdx = 20; endIdx = 28;
+    } else if (phase === 'tuwba') {
+      startIdx = 29; endIdx = 37;
+    } else {
+      startIdx = 38; endIdx = PYTHON_LINES.length - 1;
+    }
+
+    const span = Math.max(1, endIdx - startIdx);
+    const localIdx = startIdx + (Math.floor(elapsed * 2.2) % (span + 1));
+
+    if (localIdx !== currentActiveLine) {
+      if (currentActiveLine >= 0 && lineEls[currentActiveLine]) {
+        lineEls[currentActiveLine].classList.remove('active-line');
+      }
+      currentActiveLine = localIdx;
+      const el = lineEls[currentActiveLine];
+      if (el) {
+        el.classList.add('active-line');
+        const vpH = codeViewportEl.clientHeight || 160;
+        const targetY = Math.max(0, el.offsetTop - vpH * 0.42);
+        const maxScroll = Math.max(0, codeScrollEl.scrollHeight - vpH + 12);
+        const clamped = Math.min(maxScroll, targetY);
+        codeScrollEl.style.transform = `translateY(${-clamped}px)`;
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // 2. CANVAS, ASCII GRID & MATHEMATICAL CURVES
+  // ---------------------------------------------------------------------------
+  const canvas = document.getElementById('ascii-canvas');
+  const ctx = canvas.getContext('2d', { alpha: false });
+  const stageWrap = document.getElementById('stage-wrap');
+
+  const ASCII_RAMP = ' .:-=+*#%@8&0/\\';
+  const HEART_COLORS = [
+    '#3d0503', '#7a0c06', '#b81409', '#e81e0c',
+    '#ff4b22', '#ff7648', '#ff9a76', '#ffd2c2'
+  ];
+
+  // Precompute parametric curves for fast nearest-distance & drawing lookup
+  const HEART_X_DIV = 16.5;
+  const HEART_Y_OFF = -2.5;
+  const HEART_Y_DIV = 16.5;
+  const MAX_HEART_X = 16.0 / HEART_X_DIV;
+  const CLEFT_Y = (-5.0 + HEART_Y_OFF) / HEART_Y_DIV;
+
+  const HEART_SAMPLES = 360;
+  const heartPts = new Float32Array(HEART_SAMPLES * 2); // normalized x, y (y down)
+  // Compute exact centered bounds of heart equation
+  // x = 16 sin³(t), y = -(13 cos(t) - 5 cos(2t) - 2 cos(3t) - cos(4t))
+  for (let i = 0; i < HEART_SAMPLES; i++) {
+    // Parameterize starting from bottom tip (t = pi) going symmetrically
+    const t = Math.PI + (i / HEART_SAMPLES) * Math.PI * 2;
+    const s = Math.sin(t);
+    const x = 16 * s * s * s;
+    const y = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
+    // Centered symmetrically in [-0.88, +0.88] vertically and [-0.97, +0.97] horizontally
+    heartPts[i * 2] = x / HEART_X_DIV;
+    heartPts[i * 2 + 1] = (y + HEART_Y_OFF) / HEART_Y_DIV;
+  }
+
+  const INF_SAMPLES = 240;
+  const infPts = new Float32Array(INF_SAMPLES * 2);
+  for (let i = 0; i < INF_SAMPLES; i++) {
+    const t = (i / INF_SAMPLES) * Math.PI * 2;
+    const denom = 1 + Math.sin(t) * Math.sin(t);
+    // Centered cleanly in the lower cavity below "Tuwba" with ample margin inside the outline
+    const x = (Math.cos(t) / denom) * 0.54;
+    const y = ((Math.sin(t) * Math.cos(t)) / denom) * 0.44 + 0.07;
+    infPts[i * 2] = x;
+    infPts[i * 2 + 1] = y;
+  }
+
+  // Exact analytical upper/lower bounds of the parametric heart outline (Chebyshev identities, no trig)
+  function getHeartYBounds(nx) {
+    const absX = Math.abs(nx) * HEART_X_DIV;
+    if (absX >= 16.0) return null;
+    const s = Math.cbrt(absX / 16.0);
+    const s2 = s * s;
+    const c = Math.sqrt(Math.max(0, 1 - s2));
+    const cos2 = 1 - 2 * s2;
+    const cos4 = 1 - 8 * s2 + 8 * s2 * s2;
+    const even = -5 * cos2 - cos4;
+    const odd = c * (11 + 8 * s2);
+    return {
+      yTop: (-(even + odd) + HEART_Y_OFF) / HEART_Y_DIV,
+      yBot: (-(even - odd) + HEART_Y_OFF) / HEART_Y_DIV
+    };
+  }
+
+  // Ensures the entire ASCII character cell box fits strictly inside the glowing outline
+  function isCellInsideHeart(nx, ny, hw, hh) {
+    const bMid = getHeartYBounds(nx);
+    const bLeft = getHeartYBounds(nx - hw);
+    const bRight = getHeartYBounds(nx + hw);
+    if (!bMid || !bLeft || !bRight) return null;
+
+    let topLimit = Math.max(bMid.yTop, bLeft.yTop, bRight.yTop);
+    if (Math.abs(nx) < hw) {
+      topLimit = Math.max(topLimit, CLEFT_Y);
+    }
+    const botLimit = Math.min(bMid.yBot, bLeft.yBot, bRight.yBot);
+
+    if (ny - hh < topLimit || ny + hh > botLimit) return null;
+    return bMid;
+  }
+
+  // Grid state
+  let dpr = 1;
+  let width = 0;
+  let height = 0;
+  let cellW = 8;
+  let cellH = 11;
+  let cols = 0;
+  let rows = 0;
+  let heartScale = 120;
+  let centerX = 0;
+  let centerY = 0;
+
+  function resize() {
+    const rect = stageWrap.getBoundingClientRect();
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    width = Math.max(100, Math.floor(rect.width));
+    height = Math.max(100, Math.floor(rect.height));
+
+    canvas.width = Math.floor(width * dpr);
+    canvas.height = Math.floor(height * dpr);
+    canvas.style.width = `${width}px`;
+    canvas.style.height = `${height}px`;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    // Responsive monospace cell density
+    const minDim = Math.min(width, height);
+    cellW = Math.max(6, Math.min(9.5, minDim / 56));
+    cellH = cellW * 1.32;
+    cols = Math.floor(width / cellW);
+    rows = Math.floor(height / cellH);
+
+    // Heart scale framed cleanly with space for top HUD and bottom caption
+    heartScale = Math.min(width * 0.40, height * 0.37);
+    centerX = width * 0.5;
+    centerY = height * 0.48;
+  }
+
+  window.addEventListener('resize', resize);
+  resize();
+
+  // ---------------------------------------------------------------------------
+  // 3. PARTICLE / SPARK SYSTEM & RIPPLES
+  // ---------------------------------------------------------------------------
+  const sparks = [];
+  const ripples = [];
+  let lastBeatIndex = -1;
+
+  function spawnSpark(x, y, vx, vy, color, life, char, size) {
+    if (sparks.length > 260) sparks.shift();
+    sparks.push({
+      x, y, vx, vy,
+      color: color || '#ffd2c2',
+      life: life || (0.8 + Math.random() * 0.9),
+      maxLife: life || (0.8 + Math.random() * 0.9),
+      char: char || ['*', '+', '.', '·', '✦', '°'][Math.floor(Math.random() * 6)],
+      size: size || (10 + Math.random() * 4)
+    });
+  }
+
+  function spawnBurst(x, y, count = 16, palette = ['#ffffff', '#ffd2c2', '#ff9a76', '#ff4b22']) {
+    for (let i = 0; i < count; i++) {
+      const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+      const spd = 24 + Math.random() * 68;
+      spawnSpark(
+        x, y,
+        Math.cos(ang) * spd,
+        Math.sin(ang) * spd - 12,
+        palette[Math.floor(Math.random() * palette.length)],
+        0.75 + Math.random() * 0.85
+      );
+    }
+  }
+
+  // Smooth easing helpers
+  function clamp01(v) { return v < 0 ? 0 : (v > 1 ? 1 : v); }
+  function easeOutCubic(v) { return 1 - Math.pow(1 - clamp01(v), 3); }
+  function easeInOutQuad(v) {
+    v = clamp01(v);
+    return v < 0.5 ? 2 * v * v : 1 - Math.pow(-2 * v + 2, 2) / 2;
+  }
+
+  // Realistic calm double heartbeat (lub-dub at ~64 BPM)
+  function getHeartbeat(t) {
+    const bps = 64 / 60;
+    const f = (t * bps) % 1;
+    const lub = Math.exp(-Math.pow((f - 0.12) / 0.045, 2));
+    const dub = 0.62 * Math.exp(-Math.pow((f - 0.27) / 0.052, 2));
+    return lub + dub;
+  }
+
+  // ---------------------------------------------------------------------------
+  // 4. ANIMATION TIMELINE & STATE
+  // ---------------------------------------------------------------------------
+  // Timeline:
+  // 0.0s – 6.5s   : Çizim (Heart dual-stroke + Infinity loop starting at 0.9s)
+  // 6.0s – 13.0s  : Dolum (Liquid scarlet ASCII rises with waves & highlights)
+  // 11.8s – 17.2s : Tuwba (Letter-by-letter luminous cursive reveal + sweep + caption)
+  // 17.2s+        : Nabız (Continuous calm lub-dub pulse + ripples + floating embers)
+  let animTime = 0;
+  let paused = false;
+  let speedOptions = [0.7, 1, 1.5];
+  let speedIdx = 1;
+  let lastFrameTime = performance.now();
+  let fpsSmooth = 60;
+  let manualBurstShimmer = 0;
+  let lastLetterCount = 0;
+
+  // DOM References
+  const timerEl = document.getElementById('timer-display');
+  const statHeart = document.getElementById('stat-heart');
+  const statInf = document.getElementById('stat-inf');
+  const statName = document.getElementById('stat-name');
+  const statBpm = document.getElementById('stat-bpm');
+  const statChars = document.getElementById('stat-chars');
+  const statSparks = document.getElementById('stat-sparks');
+  const statPhase = document.getElementById('stat-phase');
+  const fpsDisplay = document.getElementById('fps-display');
+  const recDot = document.getElementById('rec-dot');
+
+  const btnReplay = document.getElementById('btn-replay');
+  const btnPause = document.getElementById('btn-pause');
+  const btnSpeed = document.getElementById('btn-speed');
+  const btnFs = document.getElementById('btn-fs');
+  const drawerWrap = document.getElementById('drawer-wrap');
+  const miniStatus = document.getElementById('mini-status');
+
+  function formatTimer(sec) {
+    const m = Math.floor(sec / 60);
+    const s = Math.floor(sec % 60);
+    const ms = Math.floor((sec % 1) * 100);
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${String(ms).padStart(2, '0')}`;
+  }
+
+  function resetAnimation() {
+    animTime = 0;
+    sparks.length = 0;
+    ripples.length = 0;
+    lastBeatIndex = -1;
+    lastLetterCount = 0;
+    manualBurstShimmer = 0;
+    paused = false;
+    btnPause.textContent = 'Duraklat';
+    recDot.style.animationPlayState = 'running';
+  }
+
+  // Controls
+  btnReplay.addEventListener('click', (e) => { e.stopPropagation(); resetAnimation(); });
+  btnPause.addEventListener('click', (e) => {
+    e.stopPropagation();
+    paused = !paused;
+    btnPause.textContent = paused ? 'Devam Et' : 'Duraklat';
+    recDot.style.animationPlayState = paused ? 'paused' : 'running';
+  });
+  btnSpeed.addEventListener('click', (e) => {
+    e.stopPropagation();
+    speedIdx = (speedIdx + 1) % speedOptions.length;
+    btnSpeed.textContent = `${speedOptions[speedIdx]}x`;
+  });
+  btnFs.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen?.().catch(() => {});
+    } else {
+      document.exitFullscreen?.().catch(() => {});
+    }
+  });
+
+  // Tap/click on canvas spawns romantic sparkle burst + gentle heartbeat shimmer
+  stageWrap.addEventListener('pointerdown', (e) => {
+    const rect = stageWrap.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    spawnBurst(x, y, 18);
+    manualBurstShimmer = 1.0;
+  });
+
+  // Keyboard shortcuts
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') {
+      e.preventDefault();
+      btnPause.click();
+    } else if (e.key === 'r' || e.key === 'R') {
+      btnReplay.click();
+    } else if (e.key === 'f' || e.key === 'F') {
+      btnFs.click();
+    }
+  });
+
+  // ---------------------------------------------------------------------------
+  // 5. MAIN RENDER LOOP
+  // ---------------------------------------------------------------------------
+  const NAME_TEXT = 'Tuwba';
+
+  function renderFrame(now) {
+    requestAnimationFrame(renderFrame);
+
+    let dt = (now - lastFrameTime) / 1000;
+    lastFrameTime = now;
+    if (dt > 0.05) dt = 0.05; // delta-time clamping
+    if (dt > 0) fpsSmooth = fpsSmooth * 0.92 + (1 / dt) * 0.08;
+
+    const speed = speedOptions[speedIdx];
+    if (!paused) {
+      animTime += dt * speed;
+    }
+
+    manualBurstShimmer = Math.max(0, manualBurstShimmer - dt * 1.8);
+
+    // Timeline progress values
+    const heartDrawProg = easeInOutQuad(animTime / 6.2);
+    const infDrawProg = easeInOutQuad((animTime - 0.9) / 5.4);
+    const fillProg = easeInOutQuad((animTime - 6.0) / 6.8);
+    const nameProg = clamp01((animTime - 11.8) / 4.2);
+    const captionProg = easeOutCubic((animTime - 16.0) / 1.4);
+
+    let phase = 'çizim';
+    if (animTime >= 17.2) phase = 'nabız';
+    else if (animTime >= 11.8) phase = 'tuwba';
+    else if (animTime >= 6.0) phase = 'dolum';
+
+    // Heartbeat pulse active after fill starts completing
+    const pulseWeight = clamp01((animTime - 11.0) / 3.0);
+    const beat = getHeartbeat(animTime);
+    const scaleBoost = 1.0 + (0.042 * beat + 0.025 * manualBurstShimmer) * pulseWeight;
+    const curScale = heartScale * scaleBoost;
+
+    // Trigger expanding ripple ring on every beat during Nabız phase
+    if (!paused && animTime >= 15.8) {
+      const beatIndex = Math.floor(animTime * (64 / 60));
+      if (beatIndex > lastBeatIndex) {
+        lastBeatIndex = beatIndex;
+        ripples.push({ age: 0, maxAge: 2.3 });
+      }
+    }
+
+    // Spawn delicate ambient floating embers continuously
+    if (!paused && animTime > 2.5 && Math.random() < 0.28) {
+      const randIdx = Math.floor(Math.random() * HEART_SAMPLES);
+      const ex = centerX + heartPts[randIdx * 2] * curScale * (0.85 + Math.random() * 0.25);
+      const ey = centerY + heartPts[randIdx * 2 + 1] * curScale * (0.85 + Math.random() * 0.25);
+      spawnSpark(
+        ex, ey,
+        (Math.random() - 0.5) * 14,
+        -16 - Math.random() * 26,
+        Math.random() > 0.3 ? '#ff9a76' : '#ffffff',
+        1.1 + Math.random() * 1.1,
+        Math.random() > 0.5 ? '·' : '*',
+        9
+      );
+    }
+
+    // Clear pure black background
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, width, height);
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const baseFontSize = Math.max(8, Math.round(cellH * 0.88));
+    ctx.font = `500 ${baseFontSize}px "JetBrains Mono", monospace`;
+
+    let activeCells = 0;
+
+    // --- A. Expanding Heartbeat ASCII Ripples ---
+    for (let rIdx = ripples.length - 1; rIdx >= 0; rIdx--) {
+      const rp = ripples[rIdx];
+      if (!paused) rp.age += dt * speed;
+      if (rp.age >= rp.maxAge) {
+        ripples.splice(rIdx, 1);
+        continue;
+      }
+      const p = rp.age / rp.maxAge;
+      const rScale = heartScale * (1.03 + p * 0.58);
+      const alpha = Math.pow(1 - p, 1.8) * 0.42;
+      const ringChars = ['~', '-', ':', '.'];
+      const ch = ringChars[Math.min(3, Math.floor(p * 4))];
+      ctx.fillStyle = `rgba(210, 95, 110, ${alpha.toFixed(3)})`;
+      for (let i = 0; i < HEART_SAMPLES; i += 6) {
+        const rx = centerX + heartPts[i * 2] * rScale;
+        const ry = centerY + heartPts[i * 2 + 1] * rScale;
+        ctx.fillText(ch, rx, ry);
+        activeCells++;
+      }
+    }
+
+    // --- B. Liquid Scarlet ASCII Fill (inside heart) ---
+    if (fillProg > 0.001) {
+      // Exact tip is at ny = +0.88, top lobes peak at ny = -0.88
+      const yBottom = 0.88;
+      const yTop = -0.88;
+      const meniscusBase = yBottom - (yBottom - yTop) * fillProg;
+
+      // Padding margin so glyphs never bleed onto or past the glowing outline
+      const cellHalfW = (cellW * 0.52) / curScale;
+      const cellHalfH = (cellH * 0.52) / curScale;
+
+      // Bounding box on grid for fast rendering
+      const minCol = Math.max(0, Math.floor((centerX - curScale * 1.02) / cellW));
+      const maxCol = Math.min(cols - 1, Math.ceil((centerX + curScale * 1.02) / cellW));
+      const minRow = Math.max(0, Math.floor((centerY - curScale * 0.92) / cellH));
+      const maxRow = Math.min(rows - 1, Math.ceil((centerY + curScale * 0.92) / cellH));
+
+      for (let r = minRow; r <= maxRow; r++) {
+        const py = (r + 0.5) * cellH;
+        const ny = (py - centerY) / curScale;
+
+        for (let c = minCol; c <= maxCol; c++) {
+          const px = (c + 0.5) * cellW;
+          const nx = (px - centerX) / curScale;
+
+          // Strictly inside the exact parametric heart outline?
+          const bounds = isCellInsideHeart(nx, ny, cellHalfW, cellHalfH);
+          if (!bounds) continue;
+
+          // Organic wave meniscus sloshing
+          const wave = fillProg < 0.99
+            ? Math.sin(nx * 5.2 + animTime * 2.2) * 0.042 + Math.cos(nx * 8.4 - animTime * 1.6) * 0.018
+            : 0;
+          const meniscusY = meniscusBase + wave;
+          if (ny < meniscusY) continue;
+
+          // Smooth inner depth + specular highlights aligned to both upper lobes
+          const vDist = Math.min(ny - bounds.yTop, bounds.yBot - ny);
+          const hDist = Math.max(0, MAX_HEART_X - Math.abs(nx));
+          const distEdge = Math.min(vDist * 1.4, hDist * 1.1);
+          const leftLobe = Math.exp(-(((nx + 0.42) * (nx + 0.42)) + ((ny + 0.52) * (ny + 0.52))) * 7.5);
+          const rightLobe = Math.exp(-(((nx - 0.42) * (nx - 0.42)) + ((ny + 0.52) * (ny + 0.52))) * 7.5);
+          const meniscusGlow = fillProg < 0.99 ? Math.exp(-Math.pow((ny - meniscusY) / 0.08, 2)) : 0;
+
+          // Soft flicker texture
+          const shimmer = Math.sin(c * 1.7 + r * 2.3 + animTime * 3.1) * 0.12 +
+                          Math.cos(c * 0.9 - r * 1.4 - animTime * 2.0) * 0.08;
+
+          let lum = 0.24 + Math.min(0.45, distEdge * 0.9) + (leftLobe + rightLobe) * 0.38
+                    + meniscusGlow * 0.48 + shimmer + beat * 0.14 * pulseWeight;
+
+          // Slight darkening pocket right behind "Tuwba" for effortless readability
+          if (nameProg > 0.05) {
+            const namePocket = Math.exp(-(((nx / 0.48) * (nx / 0.48)) + (((ny + 0.26) / 0.22) * ((ny + 0.26) / 0.22))));
+            lum *= (1.0 - namePocket * 0.52 * nameProg);
+          }
+
+          lum = clamp01(lum);
+          const charIdx = Math.min(ASCII_RAMP.length - 1, Math.max(1, Math.floor(lum * (ASCII_RAMP.length - 1))));
+          const colorIdx = Math.min(HEART_COLORS.length - 1, Math.floor(lum * HEART_COLORS.length));
+
+          ctx.fillStyle = HEART_COLORS[colorIdx];
+          ctx.fillText(ASCII_RAMP[charIdx], px, py);
+          activeCells++;
+        }
+      }
+    }
+
+    // --- C. Glowing Dual-Stroke Heart Outline ---
+    const halfSamples = HEART_SAMPLES / 2;
+    const drawHalfCount = Math.floor(halfSamples * heartDrawProg);
+    const rimChars = ['@', '#', '8', '%', '&', '*'];
+
+    for (let side = 0; side < 2; side++) {
+      for (let i = 0; i <= drawHalfCount; i++) {
+        const idx = side === 0 ? i : (HEART_SAMPLES - i) % HEART_SAMPLES;
+        const hx = centerX + heartPts[idx * 2] * curScale;
+        const hy = centerY + heartPts[idx * 2 + 1] * curScale;
+
+        const isTip = (i === drawHalfCount && heartDrawProg < 0.995);
+        if (isTip) {
+          ctx.save();
+          ctx.shadowColor = '#ffd2c2';
+          ctx.shadowBlur = 16;
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText('*', hx, hy);
+          ctx.restore();
+
+          if (!paused && Math.random() < 0.65) {
+            spawnSpark(
+              hx, hy,
+              (Math.random() - 0.5) * 45,
+              (Math.random() - 0.5) * 45 - 10,
+              Math.random() > 0.4 ? '#ffd2c2' : '#ff4b22',
+              0.55 + Math.random() * 0.4
+            );
+          }
+        } else {
+          const ch = rimChars[(i + Math.floor(animTime * 4)) % rimChars.length];
+          const bright = 0.72 + 0.28 * beat * pulseWeight + 0.15 * Math.sin(i * 0.18 + animTime * 3);
+          ctx.fillStyle = bright > 0.88 ? '#ffd2c2' : (bright > 0.76 ? '#ff9a76' : '#ff4b22');
+          ctx.fillText(ch, hx, hy);
+        }
+        activeCells++;
+      }
+    }
+
+    // --- D. Glowing White Infinity Loop (Lemniscate of Bernoulli) ---
+    if (infDrawProg > 0.001) {
+      const infHalf = INF_SAMPLES / 2;
+      const infDrawCount = Math.floor(infHalf * infDrawProg);
+      const infChars = ['8', '0', '#', '%', '*', '+'];
+
+      ctx.save();
+      ctx.shadowColor = 'rgba(255, 255, 255, 0.85)';
+      ctx.shadowBlur = 8 + beat * 6 * pulseWeight;
+
+      for (let side = 0; side < 2; side++) {
+        for (let i = 0; i <= infDrawCount; i++) {
+          const idx = side === 0 ? i : (INF_SAMPLES - i) % INF_SAMPLES;
+          const ix = centerX + infPts[idx * 2] * curScale;
+          const iy = centerY + infPts[idx * 2 + 1] * curScale;
+
+          const isHead = (i === infDrawCount && infDrawProg < 0.995);
+          if (isHead) {
+            ctx.fillStyle = '#ffffff';
+            ctx.fillText('✦', ix, iy);
+            if (!paused && Math.random() < 0.5) {
+              spawnSpark(ix, iy, (Math.random() - 0.5) * 32, (Math.random() - 0.5) * 32, '#ffffff', 0.45, '·', 9);
+            }
+          } else {
+            // Subtle flowing sheen wave along infinity strands
+            const wave = Math.sin(i * 0.14 - animTime * 2.8) * 0.5 + 0.5;
+            const ch = infChars[(i + Math.floor(animTime * 3)) % infChars.length];
+            ctx.fillStyle = wave > 0.42 ? '#ffffff' : (wave > 0.18 ? '#d6d9e2' : '#858a99');
+            ctx.fillText(ch, ix, iy);
+          }
+          activeCells++;
+        }
+      }
+      ctx.restore();
+    }
+
+    // --- E. Luminous Cursive "Tuwba" Centerpiece (Upper-center wide pocket) ---
+    if (nameProg > 0.001) {
+      const nameCenterY = centerY - curScale * 0.26;
+      const nameFontSize = Math.max(28, Math.min(78, curScale * 0.40));
+
+      // Soft dark radial aura behind letters so every stroke pops cleanly
+      const auraGrad = ctx.createRadialGradient(
+        centerX, nameCenterY, nameFontSize * 0.15,
+        centerX, nameCenterY, nameFontSize * 1.9
+      );
+      auraGrad.addColorStop(0, `rgba(10, 0, 2, ${(0.72 * Math.min(1, nameProg * 1.6)).toFixed(3)})`);
+      auraGrad.addColorStop(0.6, `rgba(10, 0, 2, ${(0.35 * Math.min(1, nameProg * 1.6)).toFixed(3)})`);
+      auraGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = auraGrad;
+      ctx.beginPath();
+      ctx.ellipse(centerX, nameCenterY, nameFontSize * 2.1, nameFontSize * 0.85, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.save();
+      ctx.font = `400 ${nameFontSize}px "Great Vibes", "Cormorant Garamond", Georgia, serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      // Measure total width for smooth letter-by-letter placement
+      const totalWidth = ctx.measureText(NAME_TEXT).width;
+      let cursorX = centerX - totalWidth * 0.5;
+      let shownLetters = 0;
+
+      for (let i = 0; i < NAME_TEXT.length; i++) {
+        const ch = NAME_TEXT[i];
+        const cw = ctx.measureText(ch).width;
+        const lx = cursorX + cw * 0.5;
+        cursorX += cw;
+
+        const letterStart = 11.8 + i * 0.75;
+        const lp = easeOutCubic((animTime - letterStart) / 0.75);
+        if (lp <= 0) continue;
+        shownLetters++;
+
+        const ly = nameCenterY + (1 - lp) * 14;
+        const pulseGlow = 12 + beat * 12 * pulseWeight + manualBurstShimmer * 10;
+
+        // Soft light sweep after full name appears
+        const sweepT = animTime > 16.0 ? ((animTime - 16.0) % 4.5) / 1.4 : -1;
+        const sweepHit = (sweepT >= 0 && sweepT <= 1)
+          ? Math.exp(-Math.pow((sweepT - i / (NAME_TEXT.length - 1)) / 0.25, 2))
+          : 0;
+
+        ctx.globalAlpha = lp;
+        ctx.shadowColor = sweepHit > 0.2 ? '#ffffff' : 'rgba(255, 154, 118, 0.9)';
+        ctx.shadowBlur = pulseGlow + sweepHit * 14;
+        ctx.fillStyle = sweepHit > 0.35 ? '#ffffff' : '#fff3ee';
+        ctx.fillText(ch, lx, ly);
+      }
+
+      // Trigger delicate spark burst as each new letter appears
+      if (shownLetters > lastLetterCount) {
+        lastLetterCount = shownLetters;
+        spawnBurst(
+          centerX + (Math.random() - 0.5) * totalWidth * 0.6,
+          nameCenterY + (Math.random() - 0.5) * 12,
+          10,
+          ['#ffffff', '#ffd2c2', '#ff9a76']
+        );
+      }
+
+      ctx.restore();
+    }
+
+    // --- F. Subtle Italic Caption beneath the Heart Tip ---
+    if (captionProg > 0.001) {
+      const capY = Math.min(height - 22, centerY + curScale * 1.03);
+      const capSize = Math.max(12, Math.min(18, curScale * 0.105));
+      ctx.save();
+      ctx.globalAlpha = captionProg * (0.72 + 0.18 * beat * pulseWeight);
+      ctx.font = `italic 500 ${capSize}px "Cormorant Garamond", Georgia, serif`;
+      ctx.fillStyle = '#ffd2c2';
+      ctx.shadowColor = 'rgba(255, 154, 118, 0.45)';
+      ctx.shadowBlur = 8;
+      ctx.fillText('∞ seninle sonsuza dek ∞', centerX, capY);
+      ctx.restore();
+    }
+
+    // --- G. Sparks / Floating Embers Update & Render ---
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const sp = sparks[i];
+      if (!paused) {
+        sp.x += sp.vx * dt * speed;
+        sp.y += sp.vy * dt * speed;
+        sp.vx *= 0.97;
+        sp.vy *= 0.97;
+        sp.life -= dt * speed;
+      }
+      if (sp.life <= 0) {
+        sparks.splice(i, 1);
+        continue;
+      }
+      const alpha = Math.max(0, sp.life / sp.maxLife);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.font = `500 ${sp.size}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = sp.color;
+      ctx.fillText(sp.char, sp.x, sp.y);
+      ctx.restore();
+    }
+
+    // --- H. Update HUD & Scrolling Code Panel ---
+    timerEl.textContent = formatTimer(animTime);
+    statHeart.textContent = `${Math.round(heartDrawProg * 100)}%`;
+    statInf.textContent = `${Math.round(infDrawProg * 100)}%`;
+    statName.textContent = `${Math.round(nameProg * 100)}%`;
+    statBpm.textContent = pulseWeight > 0.2 ? '64' : '--';
+    statChars.textContent = activeCells;
+    statSparks.textContent = sparks.length;
+    statPhase.textContent = phase;
+    fpsDisplay.textContent = paused ? 'duraklatıldı' : `çalışıyor · ${Math.round(fpsSmooth)} fps`;
+
+    if (!drawerWrap.classList.contains('collapsed')) {
+      updateCodeScroll(phase, animTime);
+    }
+  }
+
+  requestAnimationFrame(renderFrame);
+})();
+</script>
+</body>
+</html>
